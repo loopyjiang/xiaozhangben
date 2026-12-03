@@ -1087,13 +1087,15 @@ function initPet() {
   petGreet();
 }
 
-/* 拖动换位置，轻点一下就是聊天 */
+/* 拖动换位置，轻点一下就是聊天。
+   打开聊天只认 click —— 触摸、鼠标、键盘都走它，绕开 pointer 事件在各家 WebView 里的差异。
+   pointer 那套只负责拖，拖完拦掉随后的 click 就行。 */
 let petDrag = null;
+let petJustDragged = false;
 
 function bindPet() {
   const btn = $('petBtn');
 
-  /* 触摸设备上 pointerup 的 button 可能是 -1，别用它判断，只用 pointerId */
   btn.addEventListener('pointerdown', (e) => {
     if (!pet.on) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -1114,8 +1116,7 @@ function bindPet() {
     if (!petDrag || e.pointerId !== petDrag.id) return;
     const dx = e.clientX - petDrag.x;
     const dy = e.clientY - petDrag.y;
-    /* 手机上点一下手指常会滑十几像素，12px 以内都还算点击 */
-    if (!petDrag.moved && Math.hypot(dx, dy) < 12) return;
+    if (!petDrag.moved && Math.hypot(dx, dy) < 10) return;
     petDrag.moved = true;
     $('petBubble').classList.remove('show');
     applyPetRect(petDrag.left + dx, petDrag.bottom - dy);
@@ -1126,25 +1127,24 @@ function bindPet() {
     const moved = petDrag.moved;
     petDrag = null;
     petEl().classList.remove('dragging');
-    if (moved) savePetPrefs();
-    else openChat();
+    if (moved) {
+      savePetPrefs();
+      /* 拖完浏览器可能补发一个 click，一次性拦掉 */
+      petJustDragged = true;
+      setTimeout(() => { petJustDragged = false; }, 350);
+    }
   };
 
   btn.addEventListener('pointerup', endDrag);
-  /* 有些 WebView 的 setPointerCapture 会吞掉 pointerup，用 touchend 兜底 */
-  btn.addEventListener('touchend', (e) => {
-    if (petDrag) endDrag({ pointerId: petDrag.id });
-  });
   btn.addEventListener('pointercancel', () => {
     petDrag = null;
     petEl().classList.remove('dragging');
   });
 
-  btn.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      openChat();
-    }
+  btn.addEventListener('click', (e) => {
+    if (!pet.on || petJustDragged) return;
+    e.preventDefault();
+    openChat();
   });
 
   window.addEventListener('resize', () => {

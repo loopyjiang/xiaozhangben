@@ -1,4 +1,4 @@
-const CACHE = 'ledger-shell-v11';
+const CACHE = 'ledger-shell-v12';
 const SHELL = [
   './',
   './index.html',

@@ -1093,8 +1093,10 @@ let petDrag = null;
 function bindPet() {
   const btn = $('petBtn');
 
+  /* 触摸设备上 pointerup 的 button 可能是 -1，别用它判断，只用 pointerId */
   btn.addEventListener('pointerdown', (e) => {
-    if (!pet.on || e.button !== 0) return;
+    if (!pet.on) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
     const rect = petEl().getBoundingClientRect();
     petDrag = {
       id: e.pointerId,
@@ -1112,7 +1114,8 @@ function bindPet() {
     if (!petDrag || e.pointerId !== petDrag.id) return;
     const dx = e.clientX - petDrag.x;
     const dy = e.clientY - petDrag.y;
-    if (!petDrag.moved && Math.hypot(dx, dy) < 7) return;
+    /* 手机上点一下手指常会滑十几像素，12px 以内都还算点击 */
+    if (!petDrag.moved && Math.hypot(dx, dy) < 12) return;
     petDrag.moved = true;
     $('petBubble').classList.remove('show');
     applyPetRect(petDrag.left + dx, petDrag.bottom - dy);
@@ -1128,6 +1131,10 @@ function bindPet() {
   };
 
   btn.addEventListener('pointerup', endDrag);
+  /* 有些 WebView 的 setPointerCapture 会吞掉 pointerup，用 touchend 兜底 */
+  btn.addEventListener('touchend', (e) => {
+    if (petDrag) endDrag({ pointerId: petDrag.id });
+  });
   btn.addEventListener('pointercancel', () => {
     petDrag = null;
     petEl().classList.remove('dragging');
